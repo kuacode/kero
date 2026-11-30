@@ -99,6 +99,9 @@ func (d *Daemon) saveState() {
 			ss.Panes = append(ss.Panes, sp)
 			p.mu.Unlock()
 		}
+		// A pane that did not come back this start is still the
+		// session's: saved again so the next daemon can try it.
+		ss.Panes = append(ss.Panes, s.lost...)
 		st.Sessions = append(st.Sessions, ss)
 	}
 	st.Sessions = append(st.Sessions, d.unrestored...)
@@ -138,6 +141,18 @@ func (d *Daemon) saveHistories(force bool) {
 }
 
 func writeAtomic(path string, data []byte) error {
+	// A file that is there but cannot be read is not written over: the
+	// rename needs only the folder's permission, and the file it
+	// replaces is the only copy of what the user had — the state they
+	// could have taken back with a chmod is gone for good instead. One
+	// that is not there is no news.
+	if f, err := os.Open(path); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	} else {
+		f.Close()
+	}
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
@@ -194,6 +209,8 @@ func (d *Daemon) restore() {
 			if p := d.restorePane(s.id, sp, when, set.ResumeAgents); p != nil {
 				s.panes = append(s.panes, p)
 				d.panes[p.info.ID] = p
+			} else {
+				s.lost = append(s.lost, sp)
 			}
 		}
 		if len(s.panes) == 0 {

@@ -329,6 +329,81 @@ func TestMigratesSettingsJSON(t *testing.T) {
 	}
 }
 
+// A legacy settings file that reads but cannot be migrated is not one
+// whose settings are the defaults: say the write failure and leave the
+// legacy file for the next start.
+func TestLegacySettingsMigrationWriteFailureIsSaid(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("permissions are Unix's")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root writes into a directory with no write permission")
+	}
+	dir := t.TempDir()
+	t.Setenv("KERO_HOME", dir)
+	cfgDir := filepath.Join(dir, "config")
+	if err := os.Mkdir(cfgDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(cfgDir, "config")
+	t.Setenv("KERO_CONFIG", cfg)
+	legacy := filepath.Join(dir, "settings.json")
+	old := []byte(`{"shell":"/usr/bin/fish","fontSize":16}`)
+	if err := os.WriteFile(legacy, old, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(cfgDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(cfgDir, 0o700) })
+	mu.Lock()
+	cache, cacheProblems, problems = nil, nil, nil
+	mu.Unlock()
+
+	got := Load()
+	if got.Shell != "/usr/bin/fish" || got.FontSize != 16 {
+		t.Errorf("settings fell back to defaults: %+v", got)
+	}
+	if ps := Problems(); len(ps) != 1 || !strings.Contains(ps[0], "could not be migrated") {
+		t.Fatalf("the migration failure was not said: %q", ps)
+	}
+	if b, err := os.ReadFile(legacy); err != nil || string(b) != string(old) {
+		t.Errorf("legacy settings were lost: %q, %v", b, err)
+	}
+}
+
+// A legacy settings file with one value of the wrong type is not one that
+// says nothing. The shell and the hosts it does hold stay unmigrated, the
+// file stays, and the failure is said.
+func TestLegacySettingsThatCannotBeReadAreSaid(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("KERO_HOME", dir)
+	t.Setenv("KERO_CONFIG", filepath.Join(dir, "config"))
+	legacy := filepath.Join(dir, "settings.json")
+	if err := os.WriteFile(legacy, []byte(`{"shell":"/usr/bin/fish","fontSize":"big"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	cache, cacheProblems, problems = nil, nil, nil
+	mu.Unlock()
+	if s := Load(); s.Shell != "" {
+		t.Fatalf("settings that could not be read set the shell to %q", s.Shell)
+	}
+	if got := Problems(); len(got) != 1 || !strings.Contains(got[0], "could not be read") {
+		t.Fatalf("problems: %q", got)
+	}
+	if _, err := os.Stat(Path()); !os.IsNotExist(err) {
+		t.Fatalf("a configuration was written from settings that could not be read: %v", err)
+	}
+	if b, err := os.ReadFile(legacy); err != nil || !strings.Contains(string(b), "/usr/bin/fish") {
+		t.Fatalf("the legacy settings did not stay: %q, %v", b, err)
+	}
+	Load()
+	if got := Problems(); len(got) != 1 {
+		t.Fatalf("a later read forgot the failure: %q", got)
+	}
+}
+
 // background, which chose kero's theme before theme took kero's themes
 // by name, still does, for theme = kero too; saving writes theme in its
 // place.

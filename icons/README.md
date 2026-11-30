@@ -5,6 +5,7 @@
 - `meteor-*.svg`: [Meteor Icons](https://github.com/zkreations/icons) (MIT, © zkreations).
 - `si-*.svg`: [Simple Icons](https://simpleicons.org) (CC0), programs' logos; the brands are their owners' trademarks.
 - `phi.svg`: a locally drawn mark for Phi, which Simple Icons does not carry.
+- `pi.svg`: [Pi](https://pi.dev) (MIT, © Earendil), scaled to `24×24` from its mark on `pi.dev`.
 - `octicon-*.svg`: [Octicons](https://primer.style/octicons) (MIT, © GitHub), for what Framework7 has no icon of, as a file's diff and wrapping its lines.
 - `lucide-*.svg`: [Lucide](https://lucide.dev) (ISC, © Lucide Contributors), with a heavier stroke than Iconify serves (`stroke-width`), as SF Symbols' semibold: 2.5 for `chevrons-up-down`, 3 for `check`.
 

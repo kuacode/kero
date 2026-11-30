@@ -332,7 +332,14 @@ var (
 func Load() Settings {
 	mu.Lock()
 	defer mu.Unlock()
-	migrate()
+	if err := migrate(); err != nil {
+		// The file kero kept before its configuration is there, and it
+		// cannot be read. It is not one that says nothing: the settings
+		// as they were last read stand, and the failure is said. The
+		// file stays, so a later read can still take it.
+		problems = []string{err.Error()}
+		return lastRead()
+	}
 	st, err := os.Stat(Path())
 	if err != nil {
 		// No configuration is no news; one that is there but cannot be
@@ -399,23 +406,28 @@ func Problems() []string {
 	return slices.Clone(problems)
 }
 
-// migrate moves a configuration kero kept before JSONC into it, once: the
-// older `key = value` file, else the JSON settings before that. mu is held.
-func migrate() {
+// migrate moves the settings of the JSON file kero kept before into the
+// configuration, once; mu is held. A legacy file that cannot be read or
+// whose settings cannot be written into the configuration is said and left
+// where it is, so a later start can try again.
+func migrate() error {
 	if _, err := os.Stat(Path()); err == nil {
-		return
+		return nil
 	}
 	if p := legacyConfigPath(); p != Path() {
 		if b, err := os.ReadFile(p); err == nil && strings.TrimSpace(string(b)) != "" && !looksJSONC(b) {
 			if s, _ := parse(string(b)); write(s) == nil {
 				os.Rename(p, p+".migrated")
-				return
+				return nil
 			}
 		}
 	}
 	b, err := os.ReadFile(legacyPath())
 	if err != nil {
-		return
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("the settings kero kept before its configuration could not be read: %w", err)
 	}
 	// Then, the themes were "kero" for background's.
 	old := struct {
@@ -423,17 +435,22 @@ func migrate() {
 		Background string `json:"background"`
 	}{Settings: Default()}
 	old.LightTheme, old.DarkTheme = "kero", "kero"
-	if json.Unmarshal(b, &old) != nil {
-		return
+	if err := json.Unmarshal(b, &old); err != nil {
+		return fmt.Errorf("the settings kero kept before its configuration could not be read: %w", err)
 	}
 	s := old.Settings
 	if bg := keroThemeName(old.Background); bg != "" {
 		s.LightTheme, s.DarkTheme = keroTheme(s.LightTheme, bg), keroTheme(s.DarkTheme, bg)
 	}
 	s.normalize()
-	if write(s) == nil {
-		os.Rename(legacyPath(), legacyPath()+".migrated")
+	if err := write(s); err != nil {
+		// The legacy file is still the user's settings: use what it held
+		// for this process, and say why it could not be made current.
+		cache, cacheProblems = &s, nil
+		return fmt.Errorf("the settings kero kept before its configuration could not be migrated: %w", err)
 	}
+	os.Rename(legacyPath(), legacyPath()+".migrated")
+	return nil
 }
 
 // Save writes the settings into the configuration, keeping what the user

@@ -1051,6 +1051,14 @@ func notifyTarget(st proto.State, f *flags) (target, string, error) {
 	return t, body, err
 }
 
+func installedServiceForControl() (bool, error) {
+	installed, err := service.CheckInstalled()
+	if err != nil {
+		return false, fmt.Errorf("checking kerod's service: %w", err)
+	}
+	return installed, nil
+}
+
 func daemonCmd(args []string, host string) error {
 	sub := "status"
 	if len(args) > 0 {
@@ -1069,8 +1077,12 @@ func daemonCmd(args []string, host string) error {
 			// host's does: a script sees the same exit status either way.
 			if errors.Is(err, client.ErrVersion) {
 				fmt.Println("kerod is running, of another version: `kero daemon restart` runs this one")
-			} else {
+			} else if errors.Is(err, client.ErrNotRunning) {
 				fmt.Println("kerod is not running")
+			} else {
+				// A dial or handshake can fail without establishing whether
+				// kerod is running. Say the failure rather than its absence.
+				fmt.Printf("kerod cannot be asked: %v\n", err)
 			}
 			connErr = exitStatus(4)
 		} else {
@@ -1104,7 +1116,9 @@ func daemonCmd(args []string, host string) error {
 	case "stop", "restart":
 		// The service's manager stops and restarts it, but Task
 		// Scheduler, whose kerod stops as any, and starts with the task.
-		if service.Installed() {
+		if installed, err := installedServiceForControl(); err != nil {
+			return err
+		} else if installed {
 			var err error
 			if sub == "stop" {
 				err = service.Stop()
@@ -1277,7 +1291,19 @@ func remoteDaemonCmd(sub string, args []string, host string) error {
 // StopDaemon stops the running daemon, which saves its sessions to start
 // them again, whatever its version.
 func StopDaemon() error {
-	pid := client.DaemonPID()
+	pid, err := client.DaemonPID()
+	if err != nil {
+		if errors.Is(err, client.ErrNotAsked) {
+			// The socket is there, but it could not be asked: another
+			// user's kerod, or one whose folder the user may not look
+			// into. It is there, so saying it stopped would be a lie.
+			return err
+		}
+		// The socket answered, but no hello came: a daemon is there, and
+		// it did not say hello — its pid is unknown, so it cannot be
+		// stopped, and saying it stopped would be a lie.
+		return fmt.Errorf("kerod did not say hello: %w", err)
+	}
 	if pid == 0 {
 		return nil
 	}
@@ -1288,11 +1314,23 @@ func StopDaemon() error {
 	if client.Interrupt(p) != nil {
 		p.Kill()
 	}
+	var lastErr error
 	for range 100 {
-		if client.DaemonPID() == 0 {
+		pid, err := client.DaemonPID()
+		if err == nil && pid == 0 {
 			return nil
 		}
+		if err != nil {
+			// It still answers, and it did not say hello: a kerod that is
+			// shutting down can still accept and close. Keep waiting for
+			// the socket to go quiet, and say the last trouble if it never
+			// does.
+			lastErr = err
+		}
 		time.Sleep(30 * time.Millisecond)
+	}
+	if lastErr != nil {
+		return fmt.Errorf("kerod did not stop: %w", lastErr)
 	}
 	return errors.New("kerod did not stop")
 }
