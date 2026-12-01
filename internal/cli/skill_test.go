@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -245,5 +246,39 @@ func TestSkillUnknownAgent(t *testing.T) {
 	}
 	if err := skillCmd([]string{"status", "--agent", "claude"}); err != nil {
 		t.Errorf("claude: %v", err)
+	}
+}
+
+// TestSkillAdoptsPlugin checks that the installed Kero refreshes a plugin a
+// development build wrote (it carries the marker, but a foreign kero path),
+// and that a build which takes no copies leaves it. A foreign file without
+// the marker stays put either way.
+func TestSkillAdoptsPlugin(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, ".pi", "agent"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	ts := filepath.Join(home, ".pi", "agent", "extensions", "kero.ts")
+	os.MkdirAll(filepath.Dir(ts), 0o755)
+
+	// A development build's plugin: the marker, a path that is not ours.
+	foreign := []byte(pluginMarker + "\nconst KERO = \"/elsewhere/kero-dev/bin/kero\"\n")
+	adopt := adoptCopies
+	defer func() { adoptCopies = adopt }()
+
+	// A build that takes no copies leaves it.
+	adoptCopies = func() bool { return false }
+	os.WriteFile(ts, foreign, 0o644)
+	SyncSkill()
+	if b, _ := os.ReadFile(ts); string(b) != string(foreign) {
+		t.Errorf("a build that takes no copies took a plugin: %q", b)
+	}
+
+	// The installed Kero adopts it: SyncSkill rewrites it to run our kero.
+	adoptCopies = func() bool { return true }
+	SyncSkill()
+	if b, _ := os.ReadFile(ts); !bytes.Contains(b, marshal(kero())) {
+		t.Errorf("installed Kero did not adopt the plugin: %q", b)
 	}
 }

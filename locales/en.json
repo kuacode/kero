@@ -934,6 +934,7 @@
   "hostInstall": "Install Kero…",
   "hostInstalling": "Installing Kero on {host}…",
   "hostInstallingDownload": "Downloading Kero {version}…",
+  "hostInstallingUpload": "Uploading Kero {version}…",
   "hostProgressStarting": "Starting…",
   "hostProgressDownload": "From {url} · {pct}",
   "hostUpdatingDownload": "Downloading Kero {version}…",
@@ -946,6 +947,13 @@
     }
   },
   "@hostInstallingDownload": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@hostInstallingUpload": {
     "placeholders": {
       "version": {
         "type": "String"

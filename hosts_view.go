@@ -515,6 +515,8 @@ func hostBusyTitle(h *host) string {
 		return locales.HostUpdating(h.name)
 	case h.busy == "install" && h.progressStage == "download":
 		return locales.HostInstallingDownload(v)
+	case h.busy == "install" && h.progressStage == "upload":
+		return locales.HostInstallingUpload(v)
 	default:
 		return locales.HostInstalling(h.name)
 	}
@@ -682,6 +684,10 @@ func (a *App) install(h *host) {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 			defer cancel()
+			// Two legs, like an update: the app downloads the archive, then
+			// uploads it to the host. Staging each names the leg in the note,
+			// so a stall says whether it was the fetch or the push.
+			a.setStage(h, "download", update.ArchiveURL(version, goos, goarch))
 			download := func(got, total int64) { a.setProgress(h, got, total) }
 			archive, _, ferr := update.FetchWithSig(ctx, version, goos, goarch, download)
 			if ferr != nil {
@@ -693,10 +699,15 @@ func (a *App) install(h *host) {
 				a.installFromScript(h, version)
 				return
 			}
+			a.setStage(h, "upload", "")
 			cmd.Stdin = bytes.NewReader(archive)
 			out, err := cmd.CombinedOutput()
 			a.update(func() {
 				h.busy = ""
+				h.busyVersion = ""
+				h.progress = 0
+				h.progressStage = ""
+				h.progressURL = ""
 				if !slices.Contains(a.hosts, h) {
 					return
 				}
@@ -716,6 +727,9 @@ func (a *App) install(h *host) {
 // installFromScript installs Kero on a host with the release's script,
 // which downloads the archive there, as the app's own install did.
 func (a *App) installFromScript(h *host, version string) {
+	// The script comes from the same place the archive would: honour the
+	// download mirror, or a host that cannot reach GitHub stalls on it.
+	update.SetMirror(update.MirrorFor(a.set.DownloadAccel, a.set.DownloadMirror))
 	cmd, err := remote.InstallCommand(h.addr, version, true, h.cfg.Password)
 	if err != nil {
 		a.toast(err.Error())
@@ -727,6 +741,10 @@ func (a *App) installFromScript(h *host, version string) {
 		out, err := cmd.CombinedOutput()
 		a.update(func() {
 			h.busy = ""
+			h.busyVersion = ""
+			h.progress = 0
+			h.progressStage = ""
+			h.progressURL = ""
 			if !slices.Contains(a.hosts, h) {
 				return
 			}

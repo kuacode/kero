@@ -618,6 +618,7 @@
   "hostInstall": "Kero をインストール…",
   "hostInstalling": "{host} に Kero をインストール中…",
   "hostInstallingDownload": "Kero {version} をダウンロード中…",
+  "hostInstallingUpload": "Kero {version} をアップロード中…",
   "hostProgressStarting": "開始中…",
   "hostProgressDownload": "{url} から · {pct}",
   "hostUpdatingDownload": "Kero {version} をダウンロード中…",

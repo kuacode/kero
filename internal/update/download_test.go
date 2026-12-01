@@ -29,6 +29,33 @@ func TestMirrored(t *testing.T) {
 	}
 }
 
+// The install script is a release file like the archive: a mirror prefixes
+// its URL, with a version and without one, so a host that cannot reach
+// GitHub still fetches it. Without a mirror the URL is GitHub's own.
+func TestMirrorAppliesToScript(t *testing.T) {
+	old := Mirror
+	defer func() { Mirror = old }()
+
+	Mirror = ""
+	if got, want := InstallScript("1.2.3"), "https://github.com/kuacode/kero/releases/download/v1.2.3/install-server.sh"; got != want {
+		t.Errorf("InstallScript without a mirror = %q, want %q", got, want)
+	}
+	if got, want := InstallScript(""), "https://github.com/kuacode/kero/releases/latest/download/install-server.sh"; got != want {
+		t.Errorf("latest InstallScript without a mirror = %q, want %q", got, want)
+	}
+
+	Mirror = "https://gh-proxy.com"
+	if got, want := InstallScript("1.2.3"), "https://gh-proxy.com/https://github.com/kuacode/kero/releases/download/v1.2.3/install-server.sh"; got != want {
+		t.Errorf("InstallScript through the mirror = %q, want %q", got, want)
+	}
+	if got, want := InstallScript(""), "https://gh-proxy.com/https://github.com/kuacode/kero/releases/latest/download/install-server.sh"; got != want {
+		t.Errorf("latest InstallScript through the mirror = %q, want %q", got, want)
+	}
+	if got, want := InstallScriptPS("1.2.3"), "https://gh-proxy.com/https://github.com/kuacode/kero/releases/download/v1.2.3/install-server.ps1"; got != want {
+		t.Errorf("InstallScriptPS through the mirror = %q, want %q", got, want)
+	}
+}
+
 // MirrorFor reads the acceleration setting: off fetches directly, on
 // uses the address filled in or the default proxy when it is empty.
 func TestMirrorFor(t *testing.T) {

@@ -6012,6 +6012,18 @@ func (msgs Messages) HostInstallingDownload(version string) string {
 	return Catalog.Format(msgs.locale, "hostInstallingDownload", map[string]any{"version": version})
 }
 
+// HostInstallingUpload says "Uploading Kero {version}…"
+// in the language the app shows.
+func HostInstallingUpload(version string) string {
+	return In(i18n.Locale()).HostInstallingUpload(version)
+}
+
+// HostInstallingUpload says "Uploading Kero {version}…"
+// in the language of msgs.
+func (msgs Messages) HostInstallingUpload(version string) string {
+	return Catalog.Format(msgs.locale, "hostInstallingUpload", map[string]any{"version": version})
+}
+
 // HostProgressStarting says "Starting…"
 // in the language the app shows.
 func HostProgressStarting() string { return In(i18n.Locale()).HostProgressStarting() }

@@ -618,6 +618,7 @@
   "hostInstall": "安装 Kero…",
   "hostInstalling": "正在 {host} 上安装 Kero…",
   "hostInstallingDownload": "正在下载 Kero {version}…",
+  "hostInstallingUpload": "正在上传 Kero {version}…",
   "hostProgressStarting": "正在开始…",
   "hostProgressDownload": "来自 {url} · {pct}",
   "hostUpdatingDownload": "正在下载 Kero {version}…",

@@ -93,6 +93,22 @@ func TestHostBusyTitle(t *testing.T) {
 	if got := hostBusyTitle(h); got != locales.HostUpdating(h.name) {
 		t.Errorf("plain update title %q, want %q", got, locales.HostUpdating(h.name))
 	}
+
+	// An install has the same two legs: the app downloads the archive, then
+	// uploads it. Each stage names itself, so a stall says which leg waited.
+	h.busy = "install"
+	h.progressStage = "download"
+	if got := hostBusyTitle(h); got != locales.HostInstallingDownload(h.busyVersion) {
+		t.Errorf("install download title %q, want %q", got, locales.HostInstallingDownload(h.busyVersion))
+	}
+	h.progressStage = "upload"
+	if got := hostBusyTitle(h); got != locales.HostInstallingUpload(h.busyVersion) {
+		t.Errorf("install upload title %q, want %q", got, locales.HostInstallingUpload(h.busyVersion))
+	}
+	h.progressStage = ""
+	if got := hostBusyTitle(h); got != locales.HostInstalling(h.name) {
+		t.Errorf("plain install title %q, want %q", got, locales.HostInstalling(h.name))
+	}
 }
 
 // "Download on this machine, then upload" is on by default, so a host

@@ -84,10 +84,13 @@ func InstallScript(version string) string { return script(version, "install-serv
 func InstallScriptPS(version string) string { return script(version, "install-server.ps1") }
 
 func script(version, name string) string {
+	// The script is a release file like the archive: where a mirror carries
+	// the archive it must carry this too, or a host that cannot reach GitHub
+	// fetches the archive through the proxy and then stalls on the script.
 	if version == "" {
-		return "https://github.com/" + Repo + "/releases/latest/download/" + name
+		return mirrored("https://github.com/" + Repo + "/releases/latest/download/" + name)
 	}
-	return URL(version, name)
+	return mirrored(URL(version, name))
 }
 
 var httpClient = &http.Client{Timeout: 5 * time.Minute}

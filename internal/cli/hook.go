@@ -417,6 +417,11 @@ type agentPlugin struct {
 //go:embed agents
 var agentAssets embed.FS
 
+// pluginMarker opens every plugin asset, before the kero command is filled
+// in. It marks a file some Kero wrote, so the installed Kero can adopt and
+// refresh one a development build left behind, yet never a foreign file.
+const pluginMarker = "// Installed by Kero ("
+
 func (p agentPlugin) name() string { return p.agent }
 
 func (p agentPlugin) path() string {
@@ -465,11 +470,23 @@ func (p agentPlugin) state() string {
 	return "outdated"
 }
 
-// ours tells a plugin written to run this Kero's kero command, of this
-// kero or an older one: not another Kero's, as a development build's.
+// ours tells a plugin this Kero should keep current: one written to run
+// this kero's command, or one any Kero wrote that the installed Kero adopts.
+// A development build, with a directory of its own, leaves the installed
+// Kero's plugin (and vice versa): only the installed Kero takes a copy, so
+// the two builds do not fight over the file. The marker is the first line
+// every plugin asset carries, so a hand-written or foreign file stays put.
 func (p agentPlugin) ours() bool {
+	mine := marshal(kero())
 	for name := range p.files {
-		if b, err := os.ReadFile(filepath.Join(p.dir, name)); err == nil && bytes.Contains(b, marshal(kero())) {
+		b, err := os.ReadFile(filepath.Join(p.dir, name))
+		if err != nil {
+			continue
+		}
+		if bytes.Contains(b, mine) {
+			return true
+		}
+		if adoptCopies() && bytes.Contains(b, []byte(pluginMarker)) {
 			return true
 		}
 	}
