@@ -195,13 +195,17 @@ func shInstallArchive(version string) string {
 }
 
 // shInstall is the script of sh that installs Kero: install-server.sh, or
-// on Windows, whose SSH server may run Git's sh, install-server.ps1.
+// on Windows, whose SSH server may run Git's sh, install-server.ps1. The
+// script fetches the archive itself, from the host, so the command names
+// where the releases are (KERO_RELEASES) as the app names them — the
+// download mirror, where GitHub is unreachable.
 func shInstall(version string) string {
 	args := ""
 	if version != "" {
 		args = " --version " + version
 	}
-	return `case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) exec ` + encodedPowerShell(powershellInstall(version)) + `;; esac; ` +
+	return `KERO_RELEASES=` + shellQuote(update.Releases()) + ` ` +
+		`case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) exec ` + encodedPowerShell(powershellInstall(version)) + `;; esac; ` +
 		`set -e; url=` + shellQuote(update.InstallScript(version)) + `; f="$(mktemp)"; trap 'rm -f "$f"' EXIT; ` +
 		`if command -v curl >/dev/null 2>&1; then curl -fsSL "$url" -o "$f"; ` +
 		`elif command -v wget >/dev/null 2>&1; then wget -qO "$f" "$url"; ` +
@@ -216,7 +220,8 @@ func powershellInstall(version string) string {
 	if version != "" {
 		args = " -Version " + shell.PSQuote(version)
 	}
-	return `$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; ` +
+	return `$env:KERO_RELEASES = ` + shell.PSQuote(update.Releases()) + `; ` +
+		`$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; ` +
 		`[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; ` +
 		`$s = (New-Object Net.WebClient).DownloadString(` + shell.PSQuote(update.InstallScriptPS(version)) + `); ` +
 		`& ([scriptblock]::Create($s))` + args

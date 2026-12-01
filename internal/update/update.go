@@ -70,6 +70,14 @@ func releases() string {
 	return "https://github.com/" + Repo + "/releases/download"
 }
 
+// Releases is where a host should fetch release files from: the internal
+// base ($KERO_RELEASES for tests, else GitHub's) through the mirror, as a
+// prefix proxy like gh-proxy.com serves. The app injects it into the text
+// of the install command as the host's $KERO_RELEASES, so install-server.sh
+// on the host fetches the archive and the .sha256 the way the app would —
+// through the proxy, where GitHub itself is unreachable.
+func Releases() string { return mirrored(releases()) }
+
 // URL is where a file of a version's release is.
 func URL(version, name string) string {
 	return releases() + "/v" + strings.TrimPrefix(version, "v") + "/" + name
