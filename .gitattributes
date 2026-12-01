@@ -1,0 +1,19 @@
+# Line endings are the repository's, not each clone's setting. Without
+# this, core.autocrlf (true on the Windows machines here) checks text out
+# with CRLF, and any tool that reformats a file rewrites every line of it:
+# gofmt, a migrate tool, an editor. The index already holds LF, so nothing
+# here changes what is stored; it fixes only what a checkout produces.
+* text=auto eol=lf
+
+# Shell runs on the hosts it installs to, where CRLF breaks the shebang and
+# every command in the file.
+*.sh text eol=lf
+
+# Fonts, images, and the binaries shipped with the app. A lockfile is not
+# here: git reads it as text, and text is what it keeps in the repository.
+*.ttf binary
+*.png binary
+*.ico binary
+*.exe binary
+*.dll binary
+*.strings binary
