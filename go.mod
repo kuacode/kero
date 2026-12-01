@@ -8,11 +8,11 @@ require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/coder/websocket v1.8.15
 	github.com/ebitengine/purego v0.11.3
-	github.com/egoist/mygo v0.9.1-0.20261114072636-ec96dbe0c477
+	github.com/egoist/mygo v0.10.0
 	github.com/hashicorp/yamux v0.1.2
 	github.com/melbahja/goph/v2 v2.0.3
-	github.com/shirou/gopsutil/v4 v4.26.10
-	github.com/tailscale/hujson v0.0.0-20260727124030-b80ff77dac4f
+	github.com/shirou/gopsutil/v4 v4.26.11
+	github.com/tailscale/hujson v0.0.0-20261128205455-cb690bbf4833
 	golang.org/x/crypto v0.59.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
